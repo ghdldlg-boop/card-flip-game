@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>번호 뒤집기 게임</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+  :root{
+    --card-front:#0a1a3a;
+    --card-front-hover:#12275a;
+    --card-back:#fdf5e6;
+    --card-number:#ffffff;
+    --card-mission:#1a1a1a;
+    --bg-gradient-1:#0b0e1a;
+    --bg-gradient-2:#141b2d;
+    --accent:#4fc3f7;
+    --accent-glow:rgba(79,195,247,.35);
+    --gold:#ffd54f;
+  }
+
+  html,body{
+    height:100%;
+    font-family:'Noto Sans KR',sans-serif;
+    background:linear-gradient(135deg,var(--bg-gradient-1),var(--bg-gradient-2));
+    color:#fff;
+    overflow-x:hidden;
+  }
+
+  /* ───── Header ───── */
+  .header{
+    text-align:center;
+    padding:28px 16px 10px;
+    position:relative;
+  }
+  .header h1{
+    font-size:clamp(1.6rem,4vw,2.6rem);
+    font-weight:900;
+    background:linear-gradient(90deg,var(--accent),var(--gold));
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+    letter-spacing:.04em;
+    text-shadow:0 0 30px var(--accent-glow);
+  }
+  .header .subtitle{
+    font-size:clamp(.85rem,1.8vw,1.1rem);
+    color:rgba(255,255,255,.5);
+    margin-top:4px;
+  }
+
+  /* ───── Controls bar ───── */
+  .controls{
+    display:flex;
+    justify-content:center;
+    gap:14px;
+    padding:10px 16px 18px;
+    flex-wrap:wrap;
+  }
+  .btn{
+    font-family:inherit;
+    font-weight:700;
+    font-size:clamp(.85rem,1.6vw,1.05rem);
+    padding:10px 28px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    transition:all .25s ease;
+    display:inline-flex;align-items:center;gap:8px;
+  }
+  .btn-restart{
+    background:linear-gradient(135deg,#e53935,#ff7043);
+    color:#fff;
+    box-shadow:0 4px 18px rgba(229,57,53,.35);
+  }
+  .btn-restart:hover{
+    transform:translateY(-2px);
+    box-shadow:0 6px 24px rgba(229,57,53,.5);
+  }
+  .btn-fullscreen{
+    background:linear-gradient(135deg,#1e88e5,#42a5f5);
+    color:#fff;
+    box-shadow:0 4px 18px rgba(30,136,229,.35);
+  }
+  .btn-fullscreen:hover{
+    transform:translateY(-2px);
+    box-shadow:0 6px 24px rgba(30,136,229,.5);
+  }
+
+  /* ───── Grid ───── */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:clamp(10px,1.6vw,20px);
+    max-width:1400px;
+    margin:0 auto;
+    padding:0 clamp(12px,2vw,40px) 30px;
+  }
+
+  /* ───── Card ───── */
+  .card-container{
+    perspective:900px;
+    aspect-ratio:3/3.6;
+  }
+  .card{
+    width:100%;height:100%;
+    position:relative;
+    transform-style:preserve-3d;
+    transition:transform .7s cubic-bezier(.4,.0,.2,1);
+    cursor:pointer;
+    border-radius:16px;
+  }
+  .card.flipped{
+    transform:rotateY(180deg);
+    cursor:default;
+  }
+  .card-face{
+    position:absolute;inset:0;
+    backface-visibility:hidden;
+    -webkit-backface-visibility:hidden;
+    border-radius:16px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:10px;
+    overflow:hidden;
+  }
+
+  /* Front */
+  .card-front{
+    background:linear-gradient(145deg,#0d2254,#081638);
+    border:2px solid rgba(79,195,247,.18);
+    box-shadow:0 4px 24px rgba(0,0,0,.4),
+               inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .card-front .number{
+    font-size:clamp(2rem,4vw,3.6rem);
+    font-weight:900;
+    color:var(--card-number);
+    text-shadow:0 0 18px var(--accent-glow);
+    line-height:1;
+  }
+  .card-container:not(.done) .card:hover .card-front{
+    background:linear-gradient(145deg,#12307a,#0d2254);
+    border-color:rgba(79,195,247,.45);
+    box-shadow:0 8px 36px rgba(79,195,247,.18),
+               inset 0 1px 0 rgba(255,255,255,.1);
+  }
+
+  /* Back */
+  .card-back{
+    background:linear-gradient(145deg,#fdf5e6,#f5e6c8);
+    transform:rotateY(180deg);
+    border:2px solid #e0d5b7;
+    box-shadow:0 4px 24px rgba(0,0,0,.3);
+  }
+  .card-back .mission{
+    font-size:clamp(.85rem,1.8vw,1.3rem);
+    font-weight:700;
+    color:var(--card-mission);
+    text-align:center;
+    word-break:keep-all;
+    line-height:1.45;
+  }
+  .card-back .back-number{
+    position:absolute;
+    top:8px;left:12px;
+    font-size:clamp(.7rem,1.2vw,.95rem);
+    font-weight:700;
+    color:rgba(0,0,0,.25);
+  }
+
+  /* Done overlay shimmer */
+  .card-container.done .card-front{
+    opacity:.4;
+  }
+
+  /* ───── Popup Overlay ───── */
+  .overlay{
+    position:fixed;inset:0;
+    background:rgba(0,0,0,.72);
+    backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+    display:flex;align-items:center;justify-content:center;
+    z-index:1000;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .35s ease;
+  }
+  .overlay.show{
+    opacity:1;
+    pointer-events:auto;
+  }
+  .popup{
+    background:linear-gradient(145deg,#fdf5e6,#f5e6c8);
+    color:#1a1a1a;
+    border-radius:28px;
+    padding:clamp(28px,5vw,56px) clamp(24px,5vw,64px);
+    max-width:720px;
+    width:90%;
+    text-align:center;
+    position:relative;
+    box-shadow:0 20px 80px rgba(0,0,0,.5),
+               0 0 60px var(--accent-glow);
+    transform:scale(.85);
+    transition:transform .4s cubic-bezier(.34,1.56,.64,1);
+  }
+  .overlay.show .popup{
+    transform:scale(1);
+  }
+  .popup .popup-number{
+    font-size:clamp(2.2rem,6vw,4.5rem);
+    font-weight:900;
+    color:var(--card-front);
+    margin-bottom:12px;
+    line-height:1.1;
+  }
+  .popup .popup-label{
+    font-size:clamp(.9rem,2vw,1.15rem);
+    color:rgba(0,0,0,.4);
+    margin-bottom:4px;
+    font-weight:700;
+  }
+  .popup .popup-mission{
+    font-size:clamp(1.5rem,4.5vw,3rem);
+    font-weight:900;
+    color:#c62828;
+    line-height:1.35;
+    margin-top:8px;
+    word-break:keep-all;
+  }
+  .popup .popup-close{
+    position:absolute;
+    top:16px;right:20px;
+    width:44px;height:44px;
+    border-radius:50%;
+    border:none;
+    background:rgba(0,0,0,.08);
+    font-size:1.5rem;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .2s;
+    color:#333;
+    font-weight:700;
+  }
+  .popup .popup-close:hover{
+    background:rgba(0,0,0,.18);
+  }
+
+  /* ───── Confetti-like sparkle on flip ───── */
+  @keyframes sparkle{
+    0%{transform:scale(0) rotate(0deg);opacity:1}
+    100%{transform:scale(1.8) rotate(180deg);opacity:0}
+  }
+  .sparkle-ring{
+    position:absolute;inset:-20px;
+    border:3px solid var(--gold);
+    border-radius:50%;
+    animation:sparkle .7s ease-out forwards;
+    pointer-events:none;
+  }
+
+  /* ───── Flipped counter ───── */
+  .counter{
+    text-align:center;
+    padding:0 0 18px;
+    font-size:clamp(.9rem,1.6vw,1.1rem);
+    color:rgba(255,255,255,.45);
+    font-weight:700;
+  }
+  .counter span{
+    color:var(--gold);
+    font-size:clamp(1rem,1.8vw,1.25rem);
+  }
+
+  /* ───── Responsive ───── */
+  @media(max-width:1024px){
+    .grid{grid-template-columns:repeat(4,1fr);}
+  }
+  @media(max-width:640px){
+    .grid{grid-template-columns:repeat(3,1fr);gap:8px;padding:0 8px 24px;}
+    .card-container{aspect-ratio:3/4;}
+  }
+  @media(max-width:400px){
+    .grid{grid-template-columns:repeat(2,1fr);}
+  }
+
+  /* ───── Fullscreen adjustments ───── */
+  :fullscreen body,
+  :-webkit-full-screen body{
+    overflow-y:auto;
+  }
+
+  /* ───── Entrance animation ───── */
+  @keyframes cardIn{
+    from{opacity:0;transform:translateY(30px) scale(.9)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+  }
+  .card-container{
+    animation:cardIn .45s ease backwards;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🎯 번호 뒤집기 게임</h1>
+  <p class="subtitle">카드를 클릭하여 미션을 확인하세요!</p>
+</div>
+
+<div class="controls">
+  <button class="btn btn-restart" id="btnRestart" onclick="restartGame()">
+    🔄 게임 다시 시작
+  </button>
+  <button class="btn btn-fullscreen" id="btnFullscreen" onclick="toggleFullscreen()">
+    ⛶ 전체화면
+  </button>
+</div>
+
+<div class="counter" id="counter">뒤집은 카드 : <span>0</span> / 24</div>
+
+<div class="grid" id="grid"></div>
+
+<!-- Popup -->
+<div class="overlay" id="overlay" onclick="closePopup(event)">
+  <div class="popup" id="popup">
+    <button class="popup-close" onclick="closePopup(event)" aria-label="닫기">✕</button>
+    <p class="popup-label">선택한 번호</p>
+    <p class="popup-number" id="popupNumber"></p>
+    <p class="popup-label" style="margin-top:12px">🎲 미션</p>
+    <p class="popup-mission" id="popupMission"></p>
+  </div>
+</div>
+
+<script>
+const MISSIONS = [
+  "올리브오일",
+  "올리브오일",
+  "발사믹식초",
+  "발사믹식초",
+  "들기름/참기름",
+  "들기름/참기름",
+  "고추가루",
+  "고추가루",
+  "드링코",
+  "드링코",
+  "드링코",
+  "드링코",
+  "파도타기",
+  "양사 대표 원샷 (거부시 독박)",
+  "다같이 원샷",
+  "파트너 지정해서 소원이야기 하기",
+  "파트너 지정해서 소원이야기 하기",
+  "파트너 지정해서 소원이야기 하기",
+  "파트너 지정해서 소원이야기 하기",
+  "SDI 대표 지정 러브샷",
+  "SDI 대표 지정 러브샷",
+  "SDI 전자재료 사업부장 지정 러브샷",
+  "SDC 대형 사업부장 지정 러브샷",
+  "SDC 중소형 사업부장 지정 러브샷"
+];
+
+let shuffled = [];
+let flippedCount = 0;
+
+/* ── Fisher-Yates shuffle ── */
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ── Build grid ── */
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  shuffled = shuffle(MISSIONS);
+  flippedCount = 0;
+  updateCounter();
+
+  for (let i = 0; i < 24; i++) {
+    const container = document.createElement('div');
+    container.className = 'card-container';
+    container.style.animationDelay = `${i * 0.04}s`;
+    container.dataset.index = i;
+
+    container.innerHTML = `
+      <div class="card" id="card-${i}">
+        <div class="card-face card-front">
+          <span class="number">${i + 1}</span>
+        </div>
+        <div class="card-face card-back">
+          <span class="back-number">#${i + 1}</span>
+          <span class="mission">${shuffled[i]}</span>
+        </div>
+      </div>
+    `;
+
+    container.addEventListener('click', () => flipCard(i));
+    grid.appendChild(container);
+  }
+}
+
+/* ── Flip card ── */
+function flipCard(index) {
+  const container = document.querySelectorAll('.card-container')[index];
+  if (container.classList.contains('done')) return;
+
+  const card = document.getElementById(`card-${index}`);
+  card.classList.add('flipped');
+  container.classList.add('done');
+
+  /* Sparkle effect */
+  const ring = document.createElement('div');
+  ring.className = 'sparkle-ring';
+  card.appendChild(ring);
+  setTimeout(() => ring.remove(), 750);
+
+  flippedCount++;
+  updateCounter();
+
+  /* Show popup */
+  showPopup(index + 1, shuffled[index]);
+}
+
+/* ── Counter ── */
+function updateCounter() {
+  document.getElementById('counter').innerHTML =
+    `뒤집은 카드 : <span>${flippedCount}</span> / 24`;
+}
+
+/* ── Popup ── */
+function showPopup(number, mission) {
+  document.getElementById('popupNumber').textContent = `#${number}`;
+  document.getElementById('popupMission').textContent = mission;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closePopup(e) {
+  if (e.target === document.getElementById('overlay') ||
+      e.target.closest('.popup-close')) {
+    document.getElementById('overlay').classList.remove('show');
+  }
+}
+
+/* ── Restart ── */
+function restartGame() {
+  buildGrid();
+}
+
+/* ── Fullscreen ── */
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+/* ESC to close popup */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.getElementById('overlay').classList.remove('show');
+  }
+});
+
+/* Init */
+buildGrid();
+</script>
+</body>
+</html>
